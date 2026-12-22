@@ -6,6 +6,8 @@
 
 Meridian combines a rotating country atlas, a transparent screening model, product-level import flows and a unit economics simulator. Built with native Canvas, JavaScript and Python. All calculations run locally in the browser.
 
+![Meridian global market atlas with Indonesia selected](preview.png)
+
 ## Walk through a skincare launch
 
 1. [Compare Indonesia, Vietnam and Mexico](https://elena0701.github.io/Global-Market-Intelligence/?lang=en&view=1). Change weights to emphasize purchasing power or digital reach. Check how the shortlist changes.

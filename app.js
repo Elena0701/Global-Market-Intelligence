@@ -23,7 +23,7 @@ function score(){
  for(let c of valid)c.score=keys.reduce((n,k,i)=>n+weights[i]*c.points[k],0)/weights.reduce((a,b)=>a+b)
  valid.sort((a,b)=>b.score-a.score).forEach((c,i)=>c.rank=i+1)
 }
-function modal(html){$('dialogbody').innerHTML=html;if(!$('modal').open)$('modal').showModal()}
+function modal(html){$('dialogbody').innerHTML=html;$('modal').scrollTop=0;if(!$('modal').open)$('modal').showModal()}
 function pick(id){if(!get(id))return;iso=id;$('modal').close();render()}
 function search(add=false){
  modal(`<h2>${add?t('添加对比市场','Add market'):t('查找市场','Find market')}</h2><input id="find" class="gap" style="width:100%" placeholder="China / 中国 / CHN" autocomplete="off"><div id="results"></div>`)
@@ -53,7 +53,7 @@ function render(){
  if(page===1)compare()
  if(page===2)trade(c)
  if(page===3)simulate(c)
- history.replaceState(null,'',`?lang=${zh?'zh':'en'}&market=${iso}&year=${year}&view=${page}&hs=${T.products[product].id}`)
+ history.replaceState(null,'',`?lang=${zh?'zh':'en'}&market=${iso}&year=${year}&view=${page}&hs=${T.products[product].id}&compare=${cart.join(',')}&weights=${weights.join(',')}`)
 }
 function explore(c){
  $('legend').innerHTML=`<div><div class="label" style="color:#91dbc9;margin-bottom:9px">01　/　${t('全球图谱','Global atlas')}</div><select aria-label="Metric" onchange="metric=this.value;explore(get(iso))">${Object.keys(labels).map(k=>opt(k,L(k),metric)).join('')}</select></div><div><small>${year}　·　${t('指标百分位','Percentile')}</small><div class="ramp"></div><div class="flex"><small>0</small><small class="end">100</small></div><small>● ${t('橙色为选中项','Amber marks selection')}</small></div>`
@@ -85,7 +85,9 @@ function matrix(ids,edit=false){
  return `<div class="scroll"><table><thead><tr><th>${year}</th>${ids.map(id=>`<th>${N(get(id))} ${edit&&ids.length>1?`<button class="simple" onclick="cart.splice(cart.indexOf('${id}'),1);render()">×</button>`:''}</th>`).join('')}</tr></thead><tbody>${Object.keys(labels).map(k=>`<tr><td>${L(k)}</td>${ids.map(id=>`<td>${unit(val(get(id),k),k)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
 }
 function compare(){
- $('content').innerHTML=`<section class="grid gap">${cart.map(id=>{let c=get(id);return `<div class="card pad"><span class="badge">${id} · ${fmt(c.score)}</span><h2 class="gap">${N(c)}</h2><p>${L('imports')} · ${unit(val(c,'imports'),'imports')}</p>${spark(c.v.imports.slice(0,year-2018))}<button class="simple" onclick="iso='${id}';go(2)">${t('查看商品','Inspect products')} →</button></div>`}).join('')}</section><section class="card"><div class="flex panelhead"><h2>${t('关键指标','Key indicators')}</h2><button class="end" onclick="search(true)" ${cart.length>=4?'disabled':''}>＋ ${t('添加市场','Add market')}</button></div>${matrix(cart,true)}</section>`
+ $('content').innerHTML=`<section class="grid gap">${cart.map(id=>{let c=get(id);return `<div class="card pad"><span class="badge">${id} · ${fmt(c.score)}</span><h2 class="gap">${N(c)}</h2><p>${L('imports')} · ${unit(val(c,'imports'),'imports')}</p>${spark(c.v.imports.slice(0,year-2018))}<button class="simple" onclick="iso='${id}';go(2)">${t('查看商品','Inspect products')} →</button></div>`}).join('')}</section><section class="card"><div class="flex panelhead"><h2>${t('关键指标','Key indicators')}</h2><button class="end" onclick="search(true)" ${cart.length>=4?'disabled':''}>＋ ${t('添加市场','Add market')}</button></div>${matrix(cart,true)}</section>
+ <section class="card gap"><div class="panelhead flex"><h2>2024 · ${t('品类对比','Category comparison')}</h2><select class="end" aria-label="HS" onchange="product=+this.value;render()">${T.products.map((p,i)=>opt(i,p.id+' · '+N(p),product)).join('')}</select></div>
+ <div class="scroll"><table><thead><tr><th>HS ${T.products[product].id}</th>${cart.map(id=>`<th>${N(get(id))}</th>`).join('')}</tr></thead><tbody>${productStats(cart[0],T.products[product]).map(([l],i)=>`<tr><td>${l}</td>${cart.map(id=>`<td>${productStats(id,T.products[product])[i][1]}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`
 }
 function detail(){
  let c=get(iso)
@@ -125,7 +127,7 @@ function refreshModel(){
  $('toolbar').querySelector('.cta').disabled=bad
  if(bad){$('stress').innerHTML='';$('out').textContent=t('请检查输入范围','Review input ranges');return}
  inputs=nodes.map(x=>+x.value)
- $('out').innerHTML=`<small>${t('单期测算','Period estimate')}</small>${tiles(outputs())}`
+ $('out').innerHTML=`<small>${t('单期测算 · 假设仅在本次页面有效','Estimate · assumptions last until reload')}</small>${tiles(outputs())}`
  let fx=val(get(iso),'fx')
  $('stress').innerHTML=`<p>${t('基准单价（本币）','Base unit price (LCU)')} ${num(fx)?fmt(inputs[0]*fx,2):'—'}</p>`+[-20,-10,0,10,20].map(s=>`<div class="flex gap">${pc(s)}<span class="end ${model(s).profit<0?'neg':'pos'}">$${fmt(model(s).profit,2)}</span></div>`).join('')
 }
@@ -154,10 +156,15 @@ Promise.all(['data','trade','world'].map(k=>fetch(k+'.json').then(r=>r.json())))
  if(D.years.includes(+params.get('year')))year=+params.get('year')
  if([0,1,2,3].includes(+params.get('view')))page=+params.get('view')
  product=Math.max(0,T.products.findIndex(x=>x.id===params.get('hs')))
+ const ids=[...new Set((params.get('compare')||'').split(',').filter(get))].slice(0,4)
+ if(ids.length)cart=ids
+ const w=(params.get('weights')||'').split(',').map(Number)
+ if(w.length===8&&w.every(v=>Number.isInteger(v)&&v>=0&&v<=50)&&w.some(Boolean))weights=w
  globe=window.createGlobe($('globe'),M,{select:pick,hover:(id,x,y)=>{
  let el=$('tip'),c=get(id);el.hidden=!c
  if(c){el.textContent=N(c)+' · '+unit(val(c,metric),metric);el.style.left=Math.max(0,Math.min(x+8,$('earth').clientWidth-el.offsetWidth))+'px';el.style.top=Math.max(0,y-42)+'px'}
  }})
  score();render()
 }).catch(e=>{$('profile').textContent='数据加载失败，请刷新页面 / Reload to retry';console.error(e)})
+
 
