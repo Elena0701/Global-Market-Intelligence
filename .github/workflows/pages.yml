@@ -21,9 +21,11 @@ jobs:
       - run: |
           node --check app.js
           node --check globe.js
+          node --check desk.js
+          python verify.py
           node -e "for(let file of ['world','trade','data']) require('./'+file+'.json')"
           mkdir _site
-          cp index.html style.css app.js globe.js world.json data.json trade.json _site/
+          cp latest.json desk.js index.html style.css app.js globe.js world.json data.json trade.json _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
